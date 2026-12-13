@@ -165,6 +165,7 @@ function Library:CreateWindow(options)
     options = options or {}
     local self = setmetatable({}, Library)
     self.Tabs = {}
+    self.Theme = Theme
     self.Elements = {}
     self.Destroyed = false
     self.Minimized = false
@@ -275,6 +276,24 @@ function Library:CreateWindow(options)
     footer.Position = UDim2.new(0, 2, 1, -1)
     footer.Size = UDim2.new(1, -4, 0, 16)
 
+    local sizeButton = Button(sidebar, "UISizeToggle", "UI Size: S", UDim2.new(1, -4, 0, 25), UDim2.new(0, 2, 1, -48))
+    sizeButton.TextSize = 9
+    self.LargeMode = false
+    sizeButton.MouseButton1Click:Connect(function()
+        self.LargeMode = not self.LargeMode
+        local cam = workspace.CurrentCamera
+        local view = cam and cam.ViewportSize or Vector2.new(800, 600)
+        if self.IsMobile then
+            local w = self.LargeMode and math.max(320, math.min(500, view.X - 12)) or math.max(300, math.min(420, view.X - 24))
+            local h = self.LargeMode and math.max(360, math.min(560, view.Y - 70)) or math.max(300, math.min(430, view.Y - 110))
+            window.Size = UDim2.fromOffset(w, h)
+        else
+            window.Size = self.LargeMode and UDim2.fromOffset(760, 520) or UDim2.fromOffset(620, 410)
+        end
+        window.Position = UDim2.new(0.5, -math.floor(window.AbsoluteSize.X/2), 0.5, -math.floor(window.AbsoluteSize.Y/2))
+        sizeButton.Text = self.LargeMode and "UI Size: L" or "UI Size: S"
+    end)
+
     minimize.MouseButton1Click:Connect(function()
         self.Minimized = not self.Minimized
         body.Visible = not self.Minimized
@@ -354,6 +373,7 @@ function Library:CreateWindow(options)
         return toast
     end
 
+    function self:Unload() return self:Destroy() end
     function self:Destroy()
         if self.Destroyed then return end
         self.Destroyed = true
@@ -368,12 +388,18 @@ function Library:CreateWindow(options)
             Name = name .. "Tab", Size = UDim2.new(1,0,0,36),
             BackgroundColor3 = Theme.Sidebar, BackgroundTransparency = 1,
             BorderSizePixel = 0, Text = "   " .. name, TextColor3 = Theme.Muted,
-            TextSize = 12, Font = Enum.Font.GothamMedium, TextXAlignment = Enum.TextXAlignment.Left,
-            AutoButtonColor = false,
+            TextSize = mobile and 10 or 12, Font = Enum.Font.GothamMedium, TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd, AutoButtonColor = false,
         }, tabList)
         Corner(tabButton, 6)
-        local iconLabel = Text(tabButton, icon or "◈", 15, Theme.Muted, true)
-        iconLabel.Position = UDim2.fromOffset(9,0); iconLabel.Size=UDim2.fromOffset(20,36); iconLabel.TextXAlignment=Enum.TextXAlignment.Center
+        local iconLabel = Text(tabButton, icon or "◈", 14, Theme.Muted, true)
+        iconLabel.Position = UDim2.fromOffset(5,0); iconLabel.Size=UDim2.fromOffset(17,36); iconLabel.TextXAlignment=Enum.TextXAlignment.Center
+        if mobile then
+            iconLabel.Visible = false
+            tabButton.Text = name
+            tabButton.TextXAlignment = Enum.TextXAlignment.Center
+            tabButton.TextSize = 10
+        end
 
         local page = New("ScrollingFrame", {
             Name = name .. "Page", Size = UDim2.fromScale(1,1),
@@ -385,14 +411,26 @@ function Library:CreateWindow(options)
         Pad(page, 14, 14, 14, 14)
         local columns = New("Frame", {Size=UDim2.new(1,0,0,0), BackgroundTransparency=1}, page)
         columns.AutomaticSize = Enum.AutomaticSize.Y
-        local left = New("Frame", {Name="LeftColumn", Size=UDim2.new(0.5,-6,0,0), BackgroundTransparency=1}, columns)
+        local left = New("Frame", {Name="LeftColumn", Size=mobile and UDim2.new(1,0,0,0) or UDim2.new(0.5,-6,0,0), BackgroundTransparency=1}, columns)
         left.AutomaticSize = Enum.AutomaticSize.Y
-        local right = New("Frame", {Name="RightColumn", Position=UDim2.new(0.5,6,0,0), Size=UDim2.new(0.5,-6,0,0), BackgroundTransparency=1}, columns)
+        local right = New("Frame", {Name="RightColumn", Position=mobile and UDim2.new(0,0,0,0) or UDim2.new(0.5,6,0,0), Size=mobile and UDim2.new(1,0,0,0) or UDim2.new(0.5,-6,0,0), BackgroundTransparency=1}, columns)
         right.AutomaticSize = Enum.AutomaticSize.Y
         local leftLayout = New("UIListLayout", {Padding=UDim.new(0,10), SortOrder=Enum.SortOrder.LayoutOrder}, left)
         local rightLayout = New("UIListLayout", {Padding=UDim.new(0,10), SortOrder=Enum.SortOrder.LayoutOrder}, right)
-        leftLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() left.Size=UDim2.new(0.5,-6,0,leftLayout.AbsoluteContentSize.Y); columns.Size=UDim2.new(1,0,0,math.max(leftLayout.AbsoluteContentSize.Y,rightLayout.AbsoluteContentSize.Y)) end)
-        rightLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() right.Size=UDim2.new(0.5,-6,0,rightLayout.AbsoluteContentSize.Y); columns.Size=UDim2.new(1,0,0,math.max(leftLayout.AbsoluteContentSize.Y,rightLayout.AbsoluteContentSize.Y)) end)
+        local function updateColumns()
+            if mobile then
+                left.Size = UDim2.new(1,0,0,leftLayout.AbsoluteContentSize.Y)
+                right.Position = UDim2.new(0,0,0,leftLayout.AbsoluteContentSize.Y + 10)
+                right.Size = UDim2.new(1,0,0,rightLayout.AbsoluteContentSize.Y)
+                columns.Size = UDim2.new(1,0,0,leftLayout.AbsoluteContentSize.Y + 10 + rightLayout.AbsoluteContentSize.Y)
+            else
+                left.Size=UDim2.new(0.5,-6,0,leftLayout.AbsoluteContentSize.Y)
+                right.Size=UDim2.new(0.5,-6,0,rightLayout.AbsoluteContentSize.Y)
+                columns.Size=UDim2.new(1,0,0,math.max(leftLayout.AbsoluteContentSize.Y,rightLayout.AbsoluteContentSize.Y))
+            end
+        end
+        leftLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(updateColumns)
+        rightLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(updateColumns)
 
         local tab = {Name=name, Button=tabButton, IconLabel=iconLabel, Page=page, Left=left, Right=right, Window=self}
         table.insert(self.Tabs, tab)
@@ -496,27 +534,38 @@ function Library:CreateWindow(options)
             end
             function group:AddColorPicker(config)
                 config = config or {}
-                local row = New("Frame", {Size=UDim2.new(1,0,0,52), BackgroundTransparency=1}, holder)
+                local row = New("Frame", {Size=UDim2.new(1,0,0,52), BackgroundTransparency=1, ZIndex=5}, holder)
                 local label = Text(row, config.Text or "Color", 11, Theme.Text, false)
-                label.Size = UDim2.new(1,0,0,17)
-                local entry = New("TextBox", {Position=UDim2.fromOffset(0,20), Size=UDim2.new(1,-48,0,28), BackgroundColor3=Theme.Surface2, BorderSizePixel=0, Text="#" .. (config.Default or Color3.fromRGB(210,35,48)):ToHex(), PlaceholderText="#RRGGBB", TextColor3=Theme.Text, TextSize=11, Font=Enum.Font.Gotham, ClearTextOnFocus=false}, row)
-                Corner(entry,6); Pad(entry,8,6,0,0)
-                local swatch = New("Frame", {Position=UDim2.new(1,-40,0,20), Size=UDim2.fromOffset(40,28), BackgroundColor3=config.Default or Theme.Accent, BorderSizePixel=0}, row)
-                Corner(swatch,6)
+                label.Size = UDim2.new(1,-48,0,17)
                 local current = config.Default or Theme.Accent
-                local function apply()
-                    local raw = entry.Text:gsub("#", "")
-                    local ok, color = pcall(Color3.fromHex, raw)
-                    if ok then
-                        current = color; swatch.BackgroundColor3 = color
-                        if config.Callback then task.spawn(config.Callback, color) end
-                    else
-                        entry.Text = "#" .. current:ToHex()
-                    end
+                local swatch = New("TextButton", {Name="ColorSwatch", Text="", Size=UDim2.fromOffset(40,28), Position=UDim2.new(1,-40,0,19), BackgroundColor3=current, BorderSizePixel=0, AutoButtonColor=false, ZIndex=7}, row)
+                Corner(swatch,6)
+                local popup
+                local palette = {
+                    Color3.fromRGB(220,35,48), Color3.fromRGB(235,75,90), Color3.fromRGB(255,120,80), Color3.fromRGB(255,170,60), Color3.fromRGB(245,215,70),
+                    Color3.fromRGB(120,200,90), Color3.fromRGB(45,180,130), Color3.fromRGB(40,190,210), Color3.fromRGB(65,135,230), Color3.fromRGB(100,90,220),
+                    Color3.fromRGB(160,90,220), Color3.fromRGB(220,90,180), Color3.fromRGB(245,245,245), Color3.fromRGB(185,185,195), Color3.fromRGB(110,110,120),
+                    Color3.fromRGB(65,65,72), Color3.fromRGB(40,40,45), Color3.fromRGB(25,25,28), Color3.fromRGB(120,75,55), Color3.fromRGB(220,155,125),
+                }
+                local function apply(color)
+                    current = color
+                    swatch.BackgroundColor3 = color
+                    if config.Callback then task.spawn(config.Callback, color) end
                 end
-                entry.FocusLost:Connect(apply)
+                swatch.MouseButton1Click:Connect(function()
+                    if popup then popup:Destroy(); popup=nil; return end
+                    popup = New("Frame", {Name="ColorPalette", Position=UDim2.new(1,-164,0,50), Size=UDim2.fromOffset(160,96), BackgroundColor3=Theme.Surface2, BorderSizePixel=0, ZIndex=40}, row)
+                    Corner(popup,7); Stroke(popup,Theme.Stroke)
+                    local grid = New("UIGridLayout", {CellSize=UDim2.fromOffset(25,22), CellPadding=UDim2.fromOffset(5,4), SortOrder=Enum.SortOrder.LayoutOrder}, popup)
+                    Pad(popup,7,7,7,7)
+                    for index,color in ipairs(palette) do
+                        local chip = New("TextButton", {Name="Color"..index, Text="", BackgroundColor3=color, BorderSizePixel=0, AutoButtonColor=true, ZIndex=41}, popup)
+                        Corner(chip,4)
+                        chip.MouseButton1Click:Connect(function() apply(color); popup:Destroy(); popup=nil end)
+                    end
+                end)
                 Register(row, config.Text)
-                return {GetValue=function() return current end, SetValue=function(_,v) if typeof(v)=="Color3" then current=v; entry.Text="#"..v:ToHex(); swatch.BackgroundColor3=v; if config.Callback then task.spawn(config.Callback,v) end end end, Object=row}
+                return {GetValue=function() return current end, SetValue=function(_,v) if typeof(v)=="Color3" then apply(v) end end, Object=row}
             end
             function group:AddKeybind(config)
                 config=config or {}; local key=config.Default or Enum.KeyCode.RightShift; local listening=false

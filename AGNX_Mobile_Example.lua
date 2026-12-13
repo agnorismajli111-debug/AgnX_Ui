@@ -6,8 +6,6 @@ local Library = loadstring(game:HttpGet(repo .. "Library.luau"))()
 local ThemeManager = loadstring(game:HttpGet(repo .. "ThemeManager.luau"))()
 local SaveManager = loadstring(game:HttpGet(repo .. "SaveManager.luau"))()
 
-local Options = Library.Options
-local Toggles = Library.Toggles
 
 local Window = Library:CreateWindow({
     Title = "AGNX",
@@ -15,8 +13,8 @@ local Window = Library:CreateWindow({
 })
 
 local Tabs = {
-    Main = Window:AddTab("Main", "house"),
-    ["UI Settings"] = Window:AddTab("UI Settings", "settings"),
+    Main = Window:AddTab("Main", "⌂"),
+    ["UI Settings"] = Window:AddTab("UI Settings", "⚙"),
 }
 
 --// MAIN
@@ -68,7 +66,7 @@ local ConfigGroup = Tabs["UI Settings"]:AddRightGroupbox("Configs")
 MenuGroup:AddButton({
     Text = "Unload AGNX",
     Callback = function()
-        Library:Destroy()
+        Window:Destroy()
     end,
 })
 
@@ -77,7 +75,7 @@ ThemeGroup:AddColorPicker({
     Text = "Accent Colour",
     Default = Color3.fromRGB(210, 35, 48),
     Callback = function(color)
-        Library:SetTheme({Accent = color, AccentDark = color})
+        Window:SetTheme({Accent = color, AccentDark = color})
     end,
 })
 
@@ -86,15 +84,15 @@ ThemeGroup:AddColorPicker({
     Text = "Outline Colour",
     Default = Color3.fromRGB(48, 40, 43),
     Callback = function(color)
-        Library:SetTheme({Stroke = color})
+        Window:SetTheme({Stroke = color})
     end,
 })
 
-ThemeManager:SetLibrary(Library)
+ThemeManager:SetLibrary(Window)
 ThemeManager:SetFolder("AGNX")
 ThemeManager:BuildThemeSection(ThemeGroup)
 
-SaveManager:SetLibrary(Library)
+SaveManager:SetLibrary(Window)
 SaveManager:SetFolder("AGNX")
 SaveManager:BuildConfigSection(ConfigGroup)
 
