@@ -1,9 +1,16 @@
 --[[
     AGNX UI Library
-    File6767: Library.luau
+    File: Library.luau
     Environment: Roblox executor (gethui supported, CoreGui fallback)
     Style: Black / Red
 
+    Example:
+        local Library = loadstring(readfile("Library.luau"))()
+        local Window = Library:CreateWindow({Title = "AGNX", Subtitle = "Control panel"})
+        local Tab = Window:AddTab("Combat", "⚔")
+        local Left = Tab:AddLeftGroupbox("Main")
+        Left:AddButton({Text = "Test", Callback = function() print("Clicked") end})
+        Left:AddToggle({Text = "Enabled", Default = false, Callback = function(v) print(v) end})
 ]]
 
 local Library = {}
@@ -112,6 +119,7 @@ local function MakeDraggable(handle, target)
     local dragging = false
     local dragInput, dragStart, startPosition
     handle.InputBegan:Connect(function(input)
+        if target:GetAttribute("AGNXLocked") then return end
         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
             dragging = true
             dragStart = input.Position
@@ -135,8 +143,21 @@ local function MakeDraggable(handle, target)
 end
 
 function Library:SetTheme(values)
+    local old = {}
     for key, value in pairs(values or {}) do
-        if Theme[key] ~= nil then Theme[key] = value end
+        if Theme[key] ~= nil and typeof(value) == "Color3" then old[key] = Theme[key]; Theme[key] = value end
+    end
+    if self.ScreenGui then
+        local map = {Background="BackgroundColor3", Sidebar="BackgroundColor3", Surface="BackgroundColor3", Surface2="BackgroundColor3", SurfaceHover="BackgroundColor3", Accent="BackgroundColor3", AccentDark="BackgroundColor3", Text="TextColor3", Muted="TextColor3", Stroke="Color"}
+        for _, obj in ipairs(self.ScreenGui:GetDescendants()) do
+            for key, property in pairs(map) do
+                local previous = old[key]
+                if previous then pcall(function() if obj[property] == previous then obj[property] = Theme[key] end end) end
+            end
+        end
+        for _, obj in ipairs(self.ScreenGui:GetDescendants()) do
+            if obj:IsA("UIStroke") then obj.Color = Theme.Stroke end
+        end
     end
 end
 
@@ -147,7 +168,9 @@ function Library:CreateWindow(options)
     self.Elements = {}
     self.Destroyed = false
     self.Minimized = false
-    self.SidebarWidth = 158
+    local mobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+    self.IsMobile = mobile
+    self.SidebarWidth = mobile and 112 or 158
     self.SelectedTab = nil
     self.Connections = {}
 
@@ -160,10 +183,15 @@ function Library:CreateWindow(options)
     self.ScreenGui = gui
     pcall(function() if typeof(protectgui) == "function" then protectgui(gui) end end)
 
+    local camera = workspace.CurrentCamera
+    local viewport = camera and camera.ViewportSize or Vector2.new(800, 600)
+    local mobileWidth = math.max(300, math.min(420, viewport.X - 24))
+    local mobileHeight = math.max(300, math.min(430, viewport.Y - 110))
+    local defaultSize = mobile and UDim2.fromOffset(mobileWidth, mobileHeight) or UDim2.fromOffset(620, 410)
     local window = New("Frame", {
         Name = "MainWindow",
-        Size = options.Size or UDim2.fromOffset(690, 455),
-        Position = UDim2.new(0.5, -345, 0.5, -227),
+        Size = options.Size or defaultSize,
+        Position = UDim2.new(0.5, -(mobile and math.floor(mobileWidth/2) or 310), 0.5, -(mobile and math.floor(mobileHeight/2) or 205)),
         BackgroundColor3 = Theme.Background,
         BorderSizePixel = 0,
         ClipsDescendants = true,
@@ -173,7 +201,7 @@ function Library:CreateWindow(options)
     Stroke(window, Theme.Stroke)
 
     local topbar = New("Frame", {
-        Name = "Topbar", Size = UDim2.new(1, 0, 0, 52),
+        Name = "Topbar", Size = UDim2.new(1, 0, 0, mobile and 44 or 48),
         BackgroundColor3 = Theme.Surface, BorderSizePixel = 0,
     }, window)
     local accentLine = New("Frame", {
@@ -203,9 +231,10 @@ function Library:CreateWindow(options)
     minimize.TextSize = 20
     MakeDraggable(topbar, window)
 
+    local headerHeight = mobile and 46 or 50
     local body = New("Frame", {
-        Name = "Body", Position = UDim2.fromOffset(0, 54),
-        Size = UDim2.new(1, 0, 1, -54), BackgroundTransparency = 1,
+        Name = "Body", Position = UDim2.fromOffset(0, headerHeight),
+        Size = UDim2.new(1, 0, 1, -headerHeight), BackgroundTransparency = 1,
     }, window)
 
     local sidebar = New("Frame", {
@@ -249,7 +278,7 @@ function Library:CreateWindow(options)
     minimize.MouseButton1Click:Connect(function()
         self.Minimized = not self.Minimized
         body.Visible = not self.Minimized
-        window.Size = self.Minimized and UDim2.new(window.Size.X.Scale, window.Size.X.Offset, 0, 54) or (options.Size or UDim2.fromOffset(690, 455))
+        window.Size = self.Minimized and UDim2.new(window.Size.X.Scale, window.Size.X.Offset, 0, headerHeight) or (options.Size or defaultSize)
         minimize.Text = self.Minimized and "+" or "−"
     end)
 
@@ -265,6 +294,25 @@ function Library:CreateWindow(options)
     function self:ChangeTitle(value) title.Text = tostring(value) end
     function self:SetVisible(value) gui.Enabled = value == true end
     function self:Toggle() gui.Enabled = not gui.Enabled end
+    self.Locked = false
+    if mobile then
+        local buttonGui = New("ScreenGui", {Name="AGNXMobileControls", ResetOnSpawn=false, ZIndexBehavior=Enum.ZIndexBehavior.Sibling, IgnoreGuiInset=true}, GetGuiParent())
+        pcall(function() if typeof(protectgui) == "function" then protectgui(buttonGui) end end)
+        self.MobileScreenGui = buttonGui
+        local floating = New("Frame", {Name="AGNXMobileButtons", AnchorPoint=Vector2.new(1,1), Position=UDim2.new(1,-12,1,-18), Size=UDim2.fromOffset(116,38), BackgroundTransparency=1, ZIndex=100}, buttonGui)
+        local toggleButton = Button(floating,"Toggle","Toggle",UDim2.fromOffset(55,34),UDim2.fromOffset(0,2))
+        toggleButton.TextSize = 11
+        local lockButton = Button(floating,"Lock","Lock",UDim2.fromOffset(55,34),UDim2.fromOffset(61,2))
+        lockButton.TextSize = 11
+        toggleButton.MouseButton1Click:Connect(function() gui.Enabled = not gui.Enabled end)
+        lockButton.MouseButton1Click:Connect(function()
+            self.Locked = not self.Locked
+            window:SetAttribute("AGNXLocked", self.Locked)
+            lockButton.Text = self.Locked and "Unlock" or "Lock"
+            self:Notify({Title=self.Locked and "UI locked" or "UI unlocked", Description=self.Locked and "Window movement disabled" or "Window movement enabled"})
+        end)
+        self.MobileButtons = floating
+    end
     function self:SetSidebarWidth(width)
         width = math.clamp(tonumber(width) or 158, 58, 230)
         self.SidebarWidth = width
@@ -311,6 +359,7 @@ function Library:CreateWindow(options)
         self.Destroyed = true
         for _, connection in ipairs(self.Connections) do pcall(function() connection:Disconnect() end) end
         if gui then gui:Destroy() end
+        if self.MobileScreenGui then self.MobileScreenGui:Destroy() end
     end
 
     function self:AddTab(name, icon, description)
@@ -444,6 +493,30 @@ function Library:CreateWindow(options)
                 local input=New("TextBox",{Position=UDim2.fromOffset(0,20),Size=UDim2.new(1,0,0,29),BackgroundColor3=Theme.Surface2,BorderSizePixel=0,Text=config.Default or "",PlaceholderText=config.Placeholder or "Enter text...",PlaceholderColor3=Theme.Muted,TextColor3=Theme.Text,TextSize=11,Font=Enum.Font.Gotham,ClearTextOnFocus=false},row); Corner(input,6); Pad(input,8,8,0,0)
                 input.FocusLost:Connect(function(enter) if config.Callback then task.spawn(config.Callback,input.Text,enter) end end)
                 Register(row,config.Text); return {SetValue=function(_,v)input.Text=tostring(v)end,GetValue=function()return input.Text end,Object=row}
+            end
+            function group:AddColorPicker(config)
+                config = config or {}
+                local row = New("Frame", {Size=UDim2.new(1,0,0,52), BackgroundTransparency=1}, holder)
+                local label = Text(row, config.Text or "Color", 11, Theme.Text, false)
+                label.Size = UDim2.new(1,0,0,17)
+                local entry = New("TextBox", {Position=UDim2.fromOffset(0,20), Size=UDim2.new(1,-48,0,28), BackgroundColor3=Theme.Surface2, BorderSizePixel=0, Text="#" .. (config.Default or Color3.fromRGB(210,35,48)):ToHex(), PlaceholderText="#RRGGBB", TextColor3=Theme.Text, TextSize=11, Font=Enum.Font.Gotham, ClearTextOnFocus=false}, row)
+                Corner(entry,6); Pad(entry,8,6,0,0)
+                local swatch = New("Frame", {Position=UDim2.new(1,-40,0,20), Size=UDim2.fromOffset(40,28), BackgroundColor3=config.Default or Theme.Accent, BorderSizePixel=0}, row)
+                Corner(swatch,6)
+                local current = config.Default or Theme.Accent
+                local function apply()
+                    local raw = entry.Text:gsub("#", "")
+                    local ok, color = pcall(Color3.fromHex, raw)
+                    if ok then
+                        current = color; swatch.BackgroundColor3 = color
+                        if config.Callback then task.spawn(config.Callback, color) end
+                    else
+                        entry.Text = "#" .. current:ToHex()
+                    end
+                end
+                entry.FocusLost:Connect(apply)
+                Register(row, config.Text)
+                return {GetValue=function() return current end, SetValue=function(_,v) if typeof(v)=="Color3" then current=v; entry.Text="#"..v:ToHex(); swatch.BackgroundColor3=v; if config.Callback then task.spawn(config.Callback,v) end end end, Object=row}
             end
             function group:AddKeybind(config)
                 config=config or {}; local key=config.Default or Enum.KeyCode.RightShift; local listening=false

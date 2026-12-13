@@ -119,7 +119,7 @@ function SaveManager:Save(name)
     end)
     if not encodedOk then return false, "Could not encode config: " .. tostring(encoded) end
 
-    local path = self:_settingsFolder() .. "/" .. name .. ".json"
+    local path = self:_settingsFolder() .. "/" .. name .. ".cfg"
     local writeOk, writeErr = call("writefile", path, encoded)
     if not writeOk then return false, tostring(writeErr) end
     return true
@@ -128,7 +128,7 @@ end
 function SaveManager:Load(name)
     name = tostring(name or "")
     if name == "" then return false, "Select a config first" end
-    local path = self:_settingsFolder() .. "/" .. name .. ".json"
+    local path = self:_settingsFolder() .. "/" .. name .. ".cfg"
     local readOk, contents = call("readfile", path)
     if not readOk then return false, tostring(contents) end
 
@@ -154,7 +154,7 @@ end
 function SaveManager:Delete(name)
     name = tostring(name or "")
     if name == "" then return false, "Select a config first" end
-    local path = self:_settingsFolder() .. "/" .. name .. ".json"
+    local path = self:_settingsFolder() .. "/" .. name .. ".cfg"
     local ok, err = call("delfile", path)
     if not ok then return false, tostring(err) end
     return true
@@ -166,7 +166,7 @@ function SaveManager:RefreshConfigList()
     if not listOk or type(files) ~= "table" then return {} end
     local names = {}
     for _, file in ipairs(files) do
-        local name = tostring(file):match("([^/\\]+)%.json$")
+        local name = tostring(file):match("([^/\\]+)%.cfg$")
         if name then table.insert(names, name) end
     end
     table.sort(names)
